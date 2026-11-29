@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>ScanSnap</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.scansnap.S1300</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>ScanSnap</string>
+	<key>CFBundleDisplayName</key>
+	<string>ScanSnap</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>ScanSnap saves your scans in the folder you choose.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>ScanSnap saves your scans in the folder you choose.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>ScanSnap saves your scans in the folder you choose.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>GPL-2.0-or-later. Scanner protocol from the SANE epjitsu backend.</string>
+</dict>
+</plist>

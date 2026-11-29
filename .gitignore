@@ -1,0 +1,8 @@
+build/
+dist/
+# Fujitsu's firmware is copyrighted: never commit or publish it
+*.nal
+
+# local tool state, not part of the project
+.remember/
+.DS_Store
