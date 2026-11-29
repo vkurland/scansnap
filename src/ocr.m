@@ -198,6 +198,7 @@ int ocr_detect_rotation(const ss_page *pg)
 @property BOOL ocr;
 @property(strong) NSMutableArray<PDFPage *> *pages;
 @property(strong) dispatch_group_t group;
+@property(copy) NSString *author, *subject, *keywords;
 @end
 @implementation PDFDoc
 @end
@@ -293,6 +294,49 @@ int pdfdoc_add_page(pdfdoc *p, const image_t *im, int quality)
     return 0;
 }
 
+char *pdfdoc_text(pdfdoc *p, size_t max)
+{
+    PDFDoc *d = D(p);
+    if (!d.ocr || !max)
+        return NULL;
+    dispatch_group_wait(d.group, DISPATCH_TIME_FOREVER);
+    @autoreleasepool {
+        NSMutableString *s = [NSMutableString string];
+        for (PDFPage *page in d.pages) {
+            for (OCRWord *w in page.words) {
+                [s appendString:w.text];
+                [s appendString:w.spaceAfter ? @" " : @"\n"];
+            }
+            [s appendString:@"\n"];
+            if ([s lengthOfBytesUsingEncoding:NSUTF8StringEncoding] >= max)
+                break;
+        }
+        NSString *t = [s stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (!t.length)
+            return NULL;
+        /* below max bytes, cut where a UTF-8 character starts */
+        const char *u = t.UTF8String;
+        size_t n = strlen(u);
+        if (n >= max)
+            for (n = max - 1; n && ((unsigned char)u[n] & 0xC0) == 0x80; n--)
+                ;
+        char *out = malloc(n + 1);
+        if (out) {
+            memcpy(out, u, n);
+            out[n] = 0;
+        }
+        return out;
+    }
+}
+
+void pdfdoc_set_info(pdfdoc *p, const char *author, const char *subject, const char *keywords)
+{
+    PDFDoc *d = D(p);
+    d.author = author && *author ? @(author) : nil;
+    d.subject = subject && *subject ? @(subject) : nil;
+    d.keywords = keywords && *keywords ? @(keywords) : nil;
+}
+
 static CGImageRef page_image(PDFPage *page)
 {
     if (page.jpeg) {
@@ -350,10 +394,20 @@ static void draw_words(CGContextRef ctx, NSArray<OCRWord *> *words, CGRect box)
 static int render(PDFDoc *d, CGDataConsumerRef consumer, const char *title)
 {
     dispatch_group_wait(d.group, DISPATCH_TIME_FOREVER);
-    NSDictionary *info = @{
+    NSMutableDictionary *info = [@{
         (id)kCGPDFContextCreator : @"ScanSnap S1300 on macOS",
         (id)kCGPDFContextTitle : title ? @(title) : @"Scan"
-    };
+    } mutableCopy];
+    if (d.author) {
+        /* Spotlight lists the Creator as an author, so with a real author
+         * it is left out */
+        info[(id)kCGPDFContextAuthor] = d.author;
+        [info removeObjectForKey:(id)kCGPDFContextCreator];
+    }
+    if (d.subject)
+        info[(id)kCGPDFContextSubject] = d.subject;
+    if (d.keywords)
+        info[(id)kCGPDFContextKeywords] = [d.keywords componentsSeparatedByString:@", "]; /* one each */
     CGContextRef ctx = CGPDFContextCreate(consumer, NULL, (__bridge CFDictionaryRef)info);
     if (!ctx)
         return -1;

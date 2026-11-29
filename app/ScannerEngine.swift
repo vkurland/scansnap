@@ -311,6 +311,18 @@ final class ScannerEngine: @unchecked Sendable {
         // PDFs are written once all pages and their text are ready
         if doc.format == .pdf && doc.pageCount > pagesBefore, let pdf = doc.pdf {
             post(.finishing(doc.ocr ? "Recognizing text and saving…" : "Saving…"))
+            // a new file is named after what its text says, and the PDF
+            // records who it is from and what it is (Get Info, Spotlight);
+            // pages added later keep that
+            if pagesBefore == 0 && doc.ocr && s.autoName, let text = pdfdoc_text(pdf, 3000) {
+                let about = DocumentNamer.describe(String(cString: text))
+                free(text)
+                if let about {
+                    doc.baseName = DocumentNamer.uniqueURL(in: doc.folder, base: about.fileName(), ext: "pdf")
+                        .deletingPathExtension().lastPathComponent
+                    pdfdoc_set_info(pdf, about.sender, about.kind, about.keywords.joined(separator: ", "))
+                }
+            }
             if pdfdoc_write(pdf, doc.pdfURL.path, doc.baseName) == 0 {
                 doc.files = [doc.pdfURL]
             } else {

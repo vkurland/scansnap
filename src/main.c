@@ -81,6 +81,7 @@ static void usage(FILE *f)
         "      --no-deskew        don't straighten sheets that went in at an angle\n"
         "      --no-rotate        don't turn sideways or upside-down pages upright\n"
         "      --no-ocr           PDFs without a searchable text layer\n"
+        "      --no-auto-name     name PDFs \"Scan <date>\" instead of after their text\n"
         "      --whiten N         paper whitening 0..30 (default 10, 0 = off)\n"
         "  -q, --quality N        JPEG quality 1..100 (default 80)\n"
         "      --brightness N     -127..127\n"
@@ -244,10 +245,11 @@ static int cmd_watch(const opts_t *o)
 int main(int argc, char **argv)
 {
     opts_t o = {.dpi = 300, .mode = MODE_COLOR, .duplex = 1, .quality = 80, .threshold = 120,
-                .autocrop = 1, .deskew = 1, .ocr = 1, .autorotate = 1, .whiten = 10, .dir = "~/Documents/Scans"};
+                .autocrop = 1, .deskew = 1, .ocr = 1, .autorotate = 1, .whiten = 10, .auto_name = 1,
+                .dir = "~/Documents/Scans"};
     int verbose = 1;
     enum { O_TONE = 300, O_KEEP = 256, O_BRIGHT, O_CONTRAST, O_THRESH, O_FW, O_EXEC, O_NOCROP, O_WHITEN, O_NOWHITEN,
-           O_PORT, O_LOCAL, O_NOESCL, O_GAMMA, O_NODESKEW, O_NOROTATE, O_NOOCR };
+           O_PORT, O_LOCAL, O_NOESCL, O_GAMMA, O_NODESKEW, O_NOROTATE, O_NOOCR, O_NONAME };
     serve_opts so = {.port = 52130, .escl_gamma = 1.0, .escl_quality = 90};
     static const struct option lo[] = {
         {"output", required_argument, 0, 'o'},     {"dir", required_argument, 0, 'd'},
@@ -256,7 +258,8 @@ int main(int argc, char **argv)
         {"duplex", no_argument, 0, 'D'},           {"paper", required_argument, 0, 'p'},
         {"quality", required_argument, 0, 'q'},    {"keep-blank", no_argument, 0, O_KEEP},
         {"no-crop", no_argument, 0, O_NOCROP},     {"no-deskew", no_argument, 0, O_NODESKEW},
-        {"no-rotate", no_argument, 0, O_NOROTATE},  {"no-ocr", no_argument, 0, O_NOOCR},     {"whiten", required_argument, 0, O_WHITEN},
+        {"no-rotate", no_argument, 0, O_NOROTATE},  {"no-ocr", no_argument, 0, O_NOOCR},
+        {"no-auto-name", no_argument, 0, O_NONAME},     {"whiten", required_argument, 0, O_WHITEN},
         {"no-whiten", no_argument, 0, O_NOWHITEN}, {"port", required_argument, 0, O_PORT},
         {"local-only", no_argument, 0, O_LOCAL},    {"no-escl", no_argument, 0, O_NOESCL},
         {"escl-gamma", required_argument, 0, O_GAMMA},     {"brightness", required_argument, 0, O_BRIGHT},
@@ -309,6 +312,7 @@ int main(int argc, char **argv)
         case O_NODESKEW: o.deskew = 0; break;
         case O_NOROTATE: o.autorotate = 0; break;
         case O_NOOCR: o.ocr = 0; break;
+        case O_NONAME: o.auto_name = 0; break;
         case O_WHITEN: o.whiten = atoi(optarg); break;
         case O_NOWHITEN: o.whiten = 0; break;
         case O_PORT: so.port = g_port = atoi(optarg); break;
@@ -336,6 +340,8 @@ int main(int argc, char **argv)
         return 2;
     }
     o.quality = o.quality < 1 ? 1 : o.quality > 100 ? 100 : o.quality;
+    if (o.output) /* a file name given on the command line is kept */
+        o.auto_name = 0;
     ss_set_log_level(verbose);
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
@@ -354,6 +360,7 @@ int main(int argc, char **argv)
         }
         pg.stride = (size_t)pg.width * 3;
         sink_t sink;
+        o.auto_name = 0;
         if (sink_open(&sink, &o, argv[optind + 1]) || sink_add(&sink, &pg, "page")) return 1;
         sink_finish(&sink);
         ss_page_free(&pg);

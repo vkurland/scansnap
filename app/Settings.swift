@@ -83,22 +83,23 @@ struct ScanSettings: Codable, Equatable {
     var photoTone: Bool
     var format: OutputFormat
     var ocr: Bool
+    var autoName: Bool   // name PDFs after their text (needs ocr)
     var quality: Int
     var brightness: Int
     var contrast: Int
 
     static let document = ScanSettings(colorMode: .color, dpi: 300, duplex: true, paper: .auto, crop: true,
                                        straighten: true, autorotate: true, whiten: 10, removeBlank: true, photoTone: false,
-                                       format: .pdf, ocr: true, quality: 80, brightness: 0, contrast: 0)
+                                       format: .pdf, ocr: true, autoName: true, quality: 80, brightness: 0, contrast: 0)
     static let photo = ScanSettings(colorMode: .color, dpi: 600, duplex: false, paper: .auto, crop: true,
                                     straighten: true, autorotate: false, whiten: 0, removeBlank: false, photoTone: true,
-                                    format: .jpeg, ocr: false, quality: 95, brightness: 0, contrast: 0)
+                                    format: .jpeg, ocr: false, autoName: false, quality: 95, brightness: 0, contrast: 0)
 
     static func defaults(for p: Profile) -> ScanSettings { p == .document ? .document : .photo }
 
     init(colorMode: ColorMode, dpi: Int, duplex: Bool, paper: Paper, crop: Bool, straighten: Bool,
          autorotate: Bool, whiten: Int,
-         removeBlank: Bool, photoTone: Bool, format: OutputFormat, ocr: Bool, quality: Int, brightness: Int,
+         removeBlank: Bool, photoTone: Bool, format: OutputFormat, ocr: Bool, autoName: Bool, quality: Int, brightness: Int,
          contrast: Int) {
         self.colorMode = colorMode
         self.dpi = dpi
@@ -112,6 +113,7 @@ struct ScanSettings: Codable, Equatable {
         self.photoTone = photoTone
         self.format = format
         self.ocr = ocr
+        self.autoName = autoName
         self.quality = quality
         self.brightness = brightness
         self.contrast = contrast
@@ -134,6 +136,7 @@ struct ScanSettings: Codable, Equatable {
         photoTone = try c.decodeIfPresent(Bool.self, forKey: .photoTone) ?? d.photoTone
         format = try c.decodeIfPresent(OutputFormat.self, forKey: .format) ?? d.format
         ocr = try c.decodeIfPresent(Bool.self, forKey: .ocr) ?? (format == .pdf && !photoTone)
+        autoName = try c.decodeIfPresent(Bool.self, forKey: .autoName) ?? (format == .pdf && !photoTone)
         quality = try c.decodeIfPresent(Int.self, forKey: .quality) ?? d.quality
         brightness = try c.decodeIfPresent(Int.self, forKey: .brightness) ?? d.brightness
         contrast = try c.decodeIfPresent(Int.self, forKey: .contrast) ?? d.contrast

@@ -26,6 +26,13 @@ pdfdoc *pdfdoc_new(int ocr);
 void pdfdoc_free(pdfdoc *d);
 int pdfdoc_add_page(pdfdoc *d, const image_t *im, int jpeg_quality);
 int pdfdoc_page_count(const pdfdoc *d);
+/* The recognized text of all pages, a line per text line, at most `max`
+ * bytes; waits for recognition. malloc'd, NULL without OCR or text. */
+char *pdfdoc_text(pdfdoc *d, size_t max);
+/* Author (who the document is from), Subject and Keywords for the PDF's
+ * document information, shown by Finder's Get Info and searched by
+ * Spotlight. NULL or "" leaves a field out. */
+void pdfdoc_set_info(pdfdoc *d, const char *author, const char *subject, const char *keywords);
 /* Write to `path` via `path.partial` and a rename. 0 on success. */
 int pdfdoc_write(pdfdoc *d, const char *path, const char *title);
 /* Same, into memory; *out is malloc'd. */

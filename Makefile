@@ -11,11 +11,13 @@ CFLAGS   += -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -std=gnu11 \
 LDLIBS   = $(LIBUSB)/lib/libusb-1.0.a -lobjc -lz \
            -framework IOKit -framework CoreFoundation -framework Security \
            -framework ApplicationServices -framework ImageIO -framework SystemConfiguration \
-           -framework Foundation -framework Vision -framework CoreText
+           -framework Foundation -framework Vision -framework CoreText \
+           -framework FoundationModels -framework NaturalLanguage
+SWIFTFLAGS = -O -swift-version 5 -target arm64-apple-macos26.0
 
 BUILD    = build
 CORE     = $(BUILD)/s1300.o $(BUILD)/output.o $(BUILD)/imgproc.o $(BUILD)/ocr.o $(BUILD)/batch.o \
-           $(BUILD)/serve.o $(BUILD)/escl_client.o
+           $(BUILD)/serve.o $(BUILD)/escl_client.o $(BUILD)/namer.o
 
 all: $(BUILD)/scansnap app
 
@@ -28,14 +30,18 @@ $(BUILD)/%.o: src/%.c src/*.h | $(BUILD)
 $(BUILD)/%.o: src/%.m src/*.h | $(BUILD)
 	$(CC) $(CFLAGS) -fobjc-arc -c $< -o $@
 
+# file names from the text, with Apple's on-device model (Swift only)
+$(BUILD)/namer.o: src/namer.swift | $(BUILD)
+	swiftc $(SWIFTFLAGS) -parse-as-library -module-name namer -c $< -o $@
+
+# linked by swiftc so the Swift runtime comes along for namer.o
 $(BUILD)/scansnap: $(BUILD)/main.o $(CORE)
-	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
+	swiftc $(SWIFTFLAGS) $^ -o $@ $(LDLIBS)
 
 # ---- ScanSnap.app (SwiftUI front end over the same C driver) ----
 APP       = $(BUILD)/ScanSnap.app
-APP_SRC   = $(wildcard app/*.swift)
+APP_SRC   = $(wildcard app/*.swift) src/namer.swift
 APP_OBJS  = $(BUILD)/s1300.o $(BUILD)/output.o $(BUILD)/imgproc.o $(BUILD)/ocr.o
-SWIFTFLAGS = -O -swift-version 5 -target arm64-apple-macos26.0
 
 app: $(APP)
 

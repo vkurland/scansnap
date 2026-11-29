@@ -290,6 +290,11 @@ struct SettingsPane: View {
                 Toggle("Make text searchable", isOn: $m.settings.ocr)
                     .disabled(m.settings.format != .pdf)
                     .help("Recognizes the text with macOS and adds it to the PDF invisibly, so it can be searched and copied")
+                Toggle("Name files after their content", isOn: $m.settings.autoName)
+                    .disabled(m.settings.format != .pdf || !m.settings.ocr || !DocumentNamer.available)
+                    .help(DocumentNamer.available
+                          ? "Names the PDF after its date, sender and kind, such as \u{201C}2026-11-14 PG&E Electric Bill\u{201D}, and records the sender and kind for Get Info and Spotlight. Uses Apple Intelligence on this Mac. When off, files are named \u{201C}Scan\u{201D} with the date and time."
+                          : "Needs Apple Intelligence, which is turned off or not available on this Mac.")
                 if m.settings.format.usesQuality {
                     SliderRow(title: "JPEG quality", value: $m.settings.quality, range: 40...100,
                               display: { "\($0)" })

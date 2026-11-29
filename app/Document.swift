@@ -8,7 +8,7 @@ import Foundation
 final class ScanDocument {
     let id = UUID()
     let folder: URL
-    let baseName: String
+    var baseName: String       // chosen from the text when the PDF is first written
     let format: OutputFormat
     let profile: Profile
     let ocr: Bool

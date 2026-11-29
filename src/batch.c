@@ -1,6 +1,7 @@
 /* Shared scanning helpers: options, page sink (PDF or image files), batch scan */
 #include "batch.h"
 #include "imgproc.h"
+#include "namer.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -63,8 +64,36 @@ int sink_open(sink_t *s, const opts_t *o, const char *path)
         s->pdf = pdfdoc_new(o->ocr);
         if (!s->pdf)
             return -1;
+        s->auto_name = o->auto_name && o->ocr;
     }
     return 0;
+}
+
+/* Rename to "<folder of s->path>/<name>.pdf" ("<name> 2.pdf", ... if
+ * taken) and fill in the PDF's Author, Subject and Keywords */
+static void describe_from_text(sink_t *s)
+{
+    char *text = pdfdoc_text(s->pdf, 3000);
+    char name[256], sender[256], kind[256], keywords[256];
+    if (!text || doc_describe(text, name, sender, kind, keywords, sizeof name)) {
+        free(text);
+        return;
+    }
+    free(text);
+    pdfdoc_set_info(s->pdf, sender, kind, keywords);
+    const char *slash = strrchr(s->path, '/');
+    int dl = slash ? (int)(slash - s->path) : 0;
+    char path[PATH_MAX];
+    for (int n = 1; n < 1000; n++) {
+        if (n == 1)
+            snprintf(path, sizeof path, "%.*s%s%s%s", dl, s->path, slash ? "/" : "", name, s->ext);
+        else
+            snprintf(path, sizeof path, "%.*s%s%s %d%s", dl, s->path, slash ? "/" : "", name, n, s->ext);
+        if (access(path, F_OK))
+            break;
+    }
+    snprintf(s->path, sizeof s->path, "%s", path);
+    snprintf(s->base, sizeof s->base, "%.*s", (int)(strlen(path) - strlen(s->ext)), path);
 }
 
 int sink_finish(sink_t *s)
@@ -75,6 +104,8 @@ int sink_finish(sink_t *s)
     if (s->pages) {
         if (s->o->ocr)
             fprintf(stderr, "scansnap: recognizing text\n");
+        if (s->auto_name)
+            describe_from_text(s);
         const char *slash = strrchr(s->base, '/');
         if (pdfdoc_write(s->pdf, s->path, slash ? slash + 1 : s->base)) {
             fprintf(stderr, "scansnap: failed writing %s\n", s->path);
@@ -123,7 +154,7 @@ int sink_add(sink_t *s, ss_page *pg, const char *label)
 }
 
 /* Scan every sheet in the feeder. Returns pages written, -1 on error. */
-int scan_batch(ss_device *d, const opts_t *o, const char *path, volatile sig_atomic_t *stop)
+int scan_batch(ss_device *d, const opts_t *o, char *path, volatile sig_atomic_t *stop)
 {
     /* the photo curve goes into the scanner's tone table, so the software
      * pipeline must not apply it a second time */
@@ -170,7 +201,9 @@ int scan_batch(ss_device *d, const opts_t *o, const char *path, volatile sig_ato
             break;
     }
     ss_end(d);
-    if (sink_finish(&sink) < 0)
+    int saved = sink_finish(&sink);
+    snprintf(path, PATH_MAX, "%s", sink.path);
+    if (saved < 0)
         return -1;
     fprintf(stderr, "scansnap: %d sheet(s), %d page(s) saved%s\n", sheet, sink.pages,
             sink.dropped ? ", blank pages dropped" : "");

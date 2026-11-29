@@ -21,8 +21,9 @@ The code that controls the scanner (firmware upload, calibration and the scan
 protocol, in `src/s1300.c`) is called the driver below. It runs inside these
 programs, the way a SANE backend runs inside a SANE frontend.
 
-Text recognition and page orientation use macOS's Vision framework, which runs
-on the Mac; no page or text is sent anywhere.
+Text recognition and page orientation use macOS's Vision framework, and file
+names come from Apple's on-device language model. Both run on the Mac; no page
+or text is sent anywhere.
 
 ## What the scanner can do
 
@@ -182,7 +183,8 @@ Defaults" returns to these values:
 | Photo tone curve | off | on |
 | Saved as | one PDF per batch, JPEG quality 80 | one JPEG per photo, quality 95 |
 | Searchable text | on | off (applies to PDF only) |
-| File names | `Scan 2026-11-28 at 19.34.59.pdf` | `Photo 2026-11-28 at 20.16.30-001.jpg` |
+| Name files after their content | on | off (applies to searchable PDF only) |
+| File names | `2026-11-14 PG&E Electric Bill.pdf` | `Photo 2026-11-28 at 20.16.30-001.jpg` |
 
 Other settings: colour, gray or black & white; a fixed paper size instead of
 detection (this turns cropping and straightening off); brightness and contrast;
@@ -197,6 +199,25 @@ the original JPEG data. Recognition takes about 0.3 s per page, except the
 very first time on a Mac, when macOS prepares its text model (about 25 s); the
 app does that in the background when it starts. The `scansnap` command and the
 background service make searchable PDFs the same way.
+
+**File names from the content.** With "Name files after their content" on,
+the recognized text of the first pages goes to Apple's on-device language
+model (Foundation Models, part of Apple Intelligence), which says who the
+document is from, what kind of document it is and which date it carries.
+The PDF is named from that, date first so that a folder sorted by name is
+sorted by date: `2026-11-14 PG&E Electric Bill.pdf`,
+`2026-10-06 San Jose Ear & Sinus Hearing Test.pdf`. The date is the
+document's own (the statement, letter or test date, not a birth or due date)
+and is used only if it really appears in the text; a document without a date
+gets the scan date. A sender that does not appear in the text is left out,
+because the small model sometimes makes one up. A name that is taken gets
+" 2", " 3" and so on. Naming takes about a second. The sender, the kind and
+the date also go into the PDF's Author, Subject and Keywords, so Finder's Get
+Info shows them and Spotlight finds the file by them, wherever the file is
+copied. It needs searchable text and Apple Intelligence turned on; without
+them, or for pages with too little text, the file keeps the
+`Scan <date> at <time>.pdf` name. Nothing leaves the Mac. Pages added later
+with "Add More Pages" keep the name.
 
 **Adding pages.** The feeder holds about 10 sheets. After a scan is saved, the
 message bar offers "Add More Pages". Click it, load the next sheets and scan
@@ -220,8 +241,11 @@ same time.
     scansnap --help                     all options
 
 Without `-o`, scans go to `~/Documents/Scans`. PDFs get a searchable text
-layer and pages are turned upright unless `--no-ocr` or `--no-rotate` is given
-(or `--photo`, which turns both off).
+layer, pages are turned upright and the PDF is named after its content (as in
+the app) unless `--no-ocr`, `--no-rotate` or `--no-auto-name` is given (or
+`--photo`, which turns off the first two and makes JPEGs). A name given with
+`-o` is always kept. `watch` and the background service name their PDFs the
+same way, and `--exec` gets the final name.
 
 | option | meaning |
 |---|---|
@@ -235,7 +259,8 @@ layer and pages are turned upright unless `--no-ocr` or `--no-rotate` is given
 | `--no-crop` | keep the full 8.64 in width and the gray margins |
 | `--no-deskew` | do not straighten sheets that went in at an angle |
 | `--no-rotate` | do not turn sideways or upside-down pages upright |
-| `--no-ocr` | PDFs without a searchable text layer |
+| `--no-ocr` | PDFs without a searchable text layer (and so without content names) |
+| `--no-auto-name` | name PDFs `Scan <date> at <time>.pdf` instead of after their content |
 | `--whiten N` | paper whitening, 0 to 30, default 10. It also removes faint show-through from the other side |
 | `-q N` | JPEG quality, default 80 |
 | `--brightness N`, `--contrast N` | -127 to 127, applied in the scanner |
@@ -277,6 +302,7 @@ start a scan of whatever is in the feeder and receive the images. Use
 | `src/imgproc.c` | crop, whitening, tone curve, blank detection, gray and black & white conversion |
 | `src/output.c` | JPEG/PNG/TIFF through ImageIO |
 | `src/ocr.m` | text recognition, page orientation and searchable PDFs (Vision, Core Graphics), used by the command, the service and the app |
+| `src/namer.swift` | file name, sender, kind and date from the text (Foundation Models, NaturalLanguage, NSDataDetector), used by the app and, through `doc_describe()`, by the command and the service |
 | `src/batch.c`, `src/main.c` | the `scansnap` command |
 | `src/serve.c`, `src/escl_client.c` | the background service and the CLI's way of scanning through it |
 | `app/` | ScanSnap.app (SwiftUI); `ScannerEngine.swift` owns the scanner on its own thread |
@@ -305,6 +331,10 @@ pictures of its own window every 3 s; start it with
 - Pages without enough readable text (photos, forms with little print, pages
   only in Chinese, Japanese, Arabic or Hebrew) are not turned automatically.
 - The app does not yet let you rotate, reorder or delete pages before saving.
+- File names for documents in other languages sometimes come out in English
+  ("Elektro Müller Order Cancellation"), and dates written with month names
+  in languages other than English ("15 octobre 2026") are not found, so such
+  files get the scan date.
 - Only AC power has been tested. The USB bus power tables come from the SANE
   project and are untested here.
 

@@ -97,7 +97,7 @@ int escl_status(int port, char *out, size_t n)
     return 0;
 }
 
-int escl_scan(int port, const opts_t *o, const char *path)
+int escl_scan(int port, const opts_t *o, char *path)
 {
     const char *mode = o->mode == MODE_COLOR ? "RGB24" : "Grayscale8";
     char settings[1024];
@@ -190,6 +190,7 @@ int escl_scan(int port, const opts_t *o, const char *path)
     if (!http(port, "DELETE", job, NULL, &del, 5))
         free(del.body);
     int saved = sink_finish(&sink);
+    snprintf(path, PATH_MAX, "%s", sink.path);
     if (saved < 0)
         return -1;
     if (!saved && !err)
