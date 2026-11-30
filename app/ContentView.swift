@@ -182,9 +182,15 @@ struct HistoryStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Saved this session")
-                .font(.headline)
-                .padding(.horizontal, 20)
+            HStack {
+                Text("Saved this session")
+                    .font(.headline)
+                Spacer()
+                Button("Clear") { m.clearHistory() }
+                    .buttonStyle(.link)
+                    .help("Remove these from the list. The files stay on disk.")
+            }
+            .padding(.horizontal, 20)
             ScrollView(.horizontal) {
                 HStack(spacing: 14) {
                     ForEach(m.history) { s in
@@ -211,12 +217,25 @@ struct HistoryStrip: View {
                             .frame(maxWidth: 260, alignment: .leading)
                         }
                         .padding(10)
-                        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                        .background(m.selection.contains(s.id) ? AnyShapeStyle(Color.accentColor.opacity(0.18))
+                                                               : AnyShapeStyle(.quaternary.opacity(0.5)),
+                                    in: RoundedRectangle(cornerRadius: 8))
+                        .overlay {
+                            if m.selection.contains(s.id) {
+                                RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: 2)
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 8))
                         .onTapGesture(count: 2) { m.open(s) }
+                        .onTapGesture { m.click(s, command: NSEvent.modifierFlags.contains(.command)) }
+                        // drag to Finder to move the files, to another app to copy them
+                        .simultaneousGesture(DragGesture(minimumDistance: 4).onChanged { _ in m.beginDrag(from: s) })
+                        .help("Drag to a Finder folder to move the files there, or to another app to attach a copy. ⌘-click to select several.")
                     }
                 }
                 .padding(.horizontal, 20)
             }
+            .background(DragAnchor(drag: m.fileDrag))
         }
         .padding(.vertical, 12)
     }

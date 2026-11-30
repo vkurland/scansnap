@@ -28,7 +28,7 @@ struct ScannedPage: Identifiable {
 
 struct SavedScan: Identifiable {
     let id: UUID          // the document; stays the same when pages are added
-    let files: [URL]
+    var files: [URL]      // updated when a file is dragged out to another folder
     let pages: Int
     let date: Date
     let thumbnail: CGImage?

@@ -23,6 +23,7 @@ final class ScannerModel: ObservableObject {
     @Published private(set) var finishing: String?      // "Recognizing text…" after the last sheet
     @Published private(set) var lastSaved: SavedScan?   // what "Add More Pages" adds to
     @Published private(set) var appendArmed = false      // the next scan adds to lastSaved
+    @Published var selection: Set<UUID> = []             // cards selected in "Saved this session"
 
     @Published var profile: Profile {
         didSet {
@@ -47,6 +48,7 @@ final class ScannerModel: ObservableObject {
     }
 
     private let engine = ScannerEngine()
+    let fileDrag = FileDrag()
 
     init() {
         let p = Prefs.profile
@@ -56,6 +58,7 @@ final class ScannerModel: ObservableObject {
         openAfter = Prefs.openAfter
         buttonEnabled = Prefs.buttonEnabled
         engine.onEvent = { [weak self] e in self?.handle(e) }
+        fileDrag.model = self
         pushButtonJob()
         engine.start()
     }
@@ -137,6 +140,48 @@ final class ScannerModel: ObservableObject {
     }
 
     func reveal(_ s: SavedScan) { NSWorkspace.shared.activateFileViewerSelecting(s.files) }
+
+    /// Empties "Saved this session". Only the list: the files stay where they are.
+    func clearHistory() {
+        history = []
+        selection = []
+    }
+
+    /// A click selects the card; ⌘-click adds it to the selection or takes it out.
+    func click(_ s: SavedScan, command: Bool) {
+        if command {
+            if selection.contains(s.id) { selection.remove(s.id) } else { selection.insert(s.id) }
+        } else {
+            selection = [s.id]
+        }
+    }
+
+    /// Dragging a selected card takes the whole selection; any other card goes alone.
+    func beginDrag(from s: SavedScan) {
+        if !selection.contains(s.id) { selection = [s.id] }
+        let scans = history.filter { selection.contains($0.id) }
+        // a scan that is adding pages to the last file is still writing it
+        if isScanning, let last = lastSaved, scans.contains(where: { $0.id == last.id }) { return }
+        fileDrag.begin(scans)
+    }
+
+    /// A file was dragged out of the window and now lives at `to`.
+    func fileMoved(from: URL, to: URL) {
+        guard from != to,
+              let i = history.firstIndex(where: { $0.files.contains(from) }),
+              let j = history[i].files.firstIndex(of: from) else { return }
+        history[i].files[j] = to
+        // "Add More Pages" rewrites the file where it was saved; once moved, it is no longer ours to extend
+        if lastSaved?.id == history[i].id {
+            lastSaved = nil
+            if appendArmed { engine.armAppend(false) }
+        }
+    }
+
+    func fileMoveFailed(_ url: URL, _ error: Error) {
+        message = "Could not move \(url.lastPathComponent): \(error.localizedDescription)"
+        messageIsError = true
+    }
 
     private func pushButtonJob() { engine.setButtonJob(buttonEnabled ? job : nil) }
 
