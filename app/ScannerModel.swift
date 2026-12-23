@@ -24,6 +24,7 @@ final class ScannerModel: ObservableObject {
     @Published private(set) var lastSaved: SavedScan?   // what "Add More Pages" adds to
     @Published private(set) var appendArmed = false      // the next scan adds to lastSaved
     @Published var selection: Set<UUID> = []             // cards selected in "Saved this session"
+    var hovered: UUID?                                   // the card under the pointer, not published: no redraws
 
     @Published var profile: Profile {
         didSet {
@@ -145,6 +146,7 @@ final class ScannerModel: ObservableObject {
     func clearHistory() {
         history = []
         selection = []
+        hovered = nil
     }
 
     /// A click selects the card; ⌘-click adds it to the selection or takes it out.
@@ -157,7 +159,12 @@ final class ScannerModel: ObservableObject {
     }
 
     /// Dragging a selected card takes the whole selection; any other card goes alone.
-    func beginDrag(from s: SavedScan) {
+    ///
+    /// The card is the one under the pointer, not the one whose gesture fired:
+    /// AppKit's dragging session swallows the mouse-up, so the previous card's
+    /// SwiftUI drag gesture never ends and fires again on the next drag.
+    func beginDrag(from gestureCard: SavedScan) {
+        let s = history.first(where: { $0.id == hovered }) ?? gestureCard
         if !selection.contains(s.id) { selection = [s.id] }
         let scans = history.filter { selection.contains($0.id) }
         // a scan that is adding pages to the last file is still writing it

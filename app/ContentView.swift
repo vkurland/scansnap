@@ -226,6 +226,9 @@ struct HistoryStrip: View {
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 8))
+                        .onHover { inside in
+                            if inside { m.hovered = s.id } else if m.hovered == s.id { m.hovered = nil }
+                        }
                         .onTapGesture(count: 2) { m.open(s) }
                         .onTapGesture { m.click(s, command: NSEvent.modifierFlags.contains(.command)) }
                         // drag to Finder to move the files, to another app to copy them
